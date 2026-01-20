@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AllStarLink Node Lookup</title>
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --accent: #50e3c2;
+            --bg-gradient: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            --card-bg: rgba(255, 255, 255, 0.95);
+            --text-main: #2c3e50;
+            --text-muted: #7f8c8d;
+        }
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+        /* Abstract Background */
+        body::before, body::after {
+            content: '';
+            position: fixed;
+            width: 600px;
+            height: 600px;
+            border-radius: 50%;
+            z-index: -1;
+            filter: blur(80px);
+            opacity: 0.4;
+            animation: float 20s infinite alternate ease-in-out;
+        }
+        body::before {
+            background: radial-gradient(circle, var(--accent), transparent 70%);
+            top: -100px;
+            left: -100px;
+        }
+        body::after {
+            background: radial-gradient(circle, #e040fb, transparent 70%);
+            bottom: -100px;
+            right: -100px;
+            animation-delay: -10s;
+        }
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(30px, 50px) scale(1.1); }
+        }
+
+        h1 {
+            color: #fff;
+            margin-bottom: 30px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            font-weight: 300;
+            letter-spacing: 1px;
+            z-index: 1;
+        }
+        .search-container {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            gap: 10px;
+            margin-bottom: 40px;
+            background: rgba(255,255,255,0.1);
+            padding: 10px;
+            border-radius: 50px;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            z-index: 1;
+        }
+        input[type="text"] {
+            flex-grow: 1;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            outline: none;
+            background: rgba(255,255,255,0.9);
+            color: #333;
+            transition: all 0.3s ease;
+        }
+        input[type="text"]:focus {
+            background: #fff;
+            box-shadow: 0 0 10px rgba(80, 227, 194, 0.5);
+        }
+        button {
+            padding: 12px 30px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        button:hover {
+            background-color: #357abd;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+        #results {
+            width: 100%;
+            max-width: 1100px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+            gap: 25px;
+            padding-bottom: 60px; /* Space for footer */
+            z-index: 1;
+        }
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            transition: all 0.3s ease;
+            border-left: 6px solid #ccc;
+            position: relative;
+            overflow: hidden;
+            animation: slideUp 0.5s ease-out forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        @keyframes slideUp {
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .card.online {
+            border-left-color: #2ecc71;
+        }
+        .card.offline {
+            border-left-color: #e74c3c;
+        }
+        .card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.25);
+        }
+        .card h2 {
+            margin-top: 0;
+            color: var(--primary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 1.4em;
+            margin-bottom: 15px;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+            padding-bottom: 12px;
+        }
+        .status-badge {
+            font-size: 0.65em;
+            padding: 5px 10px;
+            border-radius: 20px;
+            background-color: #eee;
+            color: #555;
+            text-transform: uppercase;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+        .card.online .status-badge {
+            background-color: rgba(46, 204, 113, 0.2);
+            color: #219150;
+        }
+        .card.offline .status-badge {
+            background-color: rgba(231, 76, 60, 0.2);
+            color: #c0392b;
+        }
+        .keyed-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #bdc3c7;
+            margin-right: 8px;
+            transition: background-color 0.3s;
+        }
+        .keyed-indicator.active {
+            background-color: #e74c3c;
+            box-shadow: 0 0 8px #e74c3c;
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.7); }
+            70% { box-shadow: 0 0 0 6px rgba(231, 76, 60, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); }
+        }
+        .detail-row {
+            margin: 8px 0;
+            line-height: 1.5;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.95em;
+        }
+        .label {
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-right: 10px;
+            min-width: 90px;
+        }
+        .value {
+            text-align: right;
+            color: var(--text-main);
+            font-weight: 500;
+            word-break: break-word;
+        }
+        .section-divider {
+            margin: 15px 0;
+            border-top: 1px dashed rgba(0,0,0,0.1);
+        }
+        /* Loading Animation */
+        .loading {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin-top: 30px;
+            width: 100%;
+            z-index: 1;
+        }
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: var(--accent);
+            animation: spin 1s ease-in-out infinite;
+            margin-bottom: 15px;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .loading-text {
+            color: #fff;
+            font-size: 1.2em;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+            /* animation: fadeIn 0.5s ease-in-out infinite alternate; */ /* Removed blinking for clean text change */
+        }
+        /* @keyframes fadeIn {
+            from { opacity: 0.7; }
+            to { opacity: 1; }
+        } */
+
+        .connected-nodes {
+            margin-top: 15px;
+            font-size: 0.9em;
+            background: rgba(0,0,0,0.03);
+            padding: 10px;
+            border-radius: 8px;
+        }
+        .connected-nodes strong {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--primary);
+        }
+        .node-tag {
+            display: inline-block;
+            background: #fff;
+            padding: 4px 8px;
+            border-radius: 4px;
+            margin: 3px;
+            font-size: 0.85em;
+            border: 1px solid #e0e0e0;
+            color: #555;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        a {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 600;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+        footer {
+            margin-top: auto;
+            padding: 20px;
+            color: rgba(255,255,255,0.7);
+            font-size: 0.9em;
+            text-align: center;
+            width: 100%;
+            z-index: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>AllStarLink Node Lookup</h1>
+
+    <div class="search-container">
+        <input type="text" id="callsignInput" placeholder="Enter Callsign (e.g., WB6NIL)" onkeypress="handleEnter(event)">
+        <button onclick="searchNodes()">Search</button>
+    </div>
+
+    <div id="loading" class="loading">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loadingText">Initializing...</div>
+    </div>
+    <div id="results"></div>
+
+    <footer>
+        Developed by S21AF
+    </footer>
+
+    <script>
+        function handleEnter(e) {
+            if (e.key === 'Enter') {
+                searchNodes();
+            }
+        }
+
+        async function searchNodes() {
+            const callsign = document.getElementById('callsignInput').value.trim();
+            const resultsDiv = document.getElementById('results');
+            const loadingDiv = document.getElementById('loading');
+            const loadingText = document.getElementById('loadingText');
+
+            if (!callsign) {
+                alert('Please enter a callsign');
+                return;
+            }
+
+            resultsDiv.innerHTML = '';
+            loadingDiv.style.display = 'flex';
+            
+            // Intro / Status Sequence
+            const messages = [
+                "Initializing uplink...",
+                "Querying AllStarLink Database...",
+                "Locating active nodes...",
+                "Pinging nodes for status...",
+                "Resolving IP addresses...",
+                "Compiling data..."
+            ];
+            let msgIndex = 0;
+            loadingText.innerText = messages[0];
+            
+            const intervalId = setInterval(() => {
+                msgIndex = (msgIndex + 1) % messages.length;
+                loadingText.innerText = messages[msgIndex];
+            }, 800);
+
+            try {
+                const response = await fetch(`backend.php?callsign=${encodeURIComponent(callsign)}`);
+                const nodes = await response.json();
+
+                clearInterval(intervalId);
+                loadingDiv.style.display = 'none';
+
+                if (nodes.error) {
+                    resultsDiv.innerHTML = `<p style="text-align:center; width:100%; color: #ff6b6b; font-weight:bold; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 10px;">${nodes.error}</p>`;
+                    return;
+                }
+
+                if (nodes.length === 0) {
+                    resultsDiv.innerHTML = `<p style="text-align:center; width:100%; color: #fff; font-size: 1.2em;">No nodes found for callsign ${callsign}</p>`;
+                    return;
+                }
+
+                nodes.forEach((node, index) => {
+                    const isOnline = node.status === 'Online' || node.status === 'Registered'; 
+                    const cardClass = isOnline ? 'online' : 'offline';
+                    
+                    const card = document.createElement('div');
+                    card.className = `card ${cardClass}`;
+                    card.style.animationDelay = `${index * 0.1}s`;
+                    
+                    let keyedHtml = '';
+                    if (node.status === 'Online') {
+                        keyedHtml = `<span class="keyed-indicator ${node.keyed ? 'active' : ''}" title="${node.keyed ? 'Keyed' : 'Idle'}"></span>`;
+                    }
+
+                    let html = `
+                        <h2>
+                            <span>${keyedHtml} Node ${node.node}</span>
+                            <span class="status-badge">${node.status}</span>
+                        </h2>
+                        
+                        <div class="detail-row"><span class="label">Callsign:</span> <span class="value">${node.callsign}</span></div>
+                        <div class="detail-row"><span class="label">Location:</span> <span class="value">${node.location || 'N/A'}</span></div>
+                        <div class="detail-row"><span class="label">Description:</span> <span class="value">${node.description || 'N/A'}</span></div>
+                    `;
+
+                    if (isOnline) {
+                        html += `<div class="section-divider"></div>`;
+                        html += `<div class="detail-row"><span class="label">IP:</span> <span class="value">${node.ip}</span></div>`;
+                        
+                        if (node.frequency) {
+                            html += `<div class="detail-row"><span class="label">Frequency:</span> <span class="value">${node.frequency}</span></div>`;
+                        }
+                        if (node.tone) {
+                            html += `<div class="detail-row"><span class="label">Tone:</span> <span class="value">${node.tone}</span></div>`;
+                        }
+                        
+                        if (node.uptime) html += `<div class="detail-row"><span class="label">Uptime:</span> <span class="value">${node.uptime}</span></div>`;
+                        if (node.version) html += `<div class="detail-row"><span class="label">Version:</span> <span class="value">${node.version}</span></div>`;
+                        
+                        if (node.lat && node.lon) {
+                            html += `<div class="detail-row"><span class="label">Map:</span> <span class="value"><a href="https://www.google.com/maps?q=${node.lat},${node.lon}" target="_blank">View</a></span></div>`;
+                        }
+
+                        if (node.connected_nodes && node.connected_nodes.length > 0) {
+                            html += `<div class="connected-nodes"><strong>Connected Nodes (${node.connected_nodes.length}):</strong>`;
+                            node.connected_nodes.forEach(link => {
+                                const linkNode = link.name || link.node || 'Unknown';
+                                const linkCall = link.callsign ? ` (${link.callsign})` : '';
+                                html += `<span class="node-tag">${linkNode}${linkCall}</span>`;
+                            });
+                            html += `</div>`;
+                        } else if (node.status === 'Online') {
+                             html += `<div class="connected-nodes"><strong>No Connected Nodes</strong></div>`;
+                        }
+                        
+                        if (node.last_seen) {
+                             const date = new Date(node.last_seen);
+                             html += `<div class="detail-row" style="margin-top:10px; font-size:0.8em; color:#999;"><span class="label">Updated:</span> <span class="value">${date.toLocaleString()}</span></div>`;
+                        }
+                    }
+
+                    card.innerHTML = html;
+                    resultsDiv.appendChild(card);
+                });
+
+            } catch (error) {
+                console.error('Error:', error);
+                clearInterval(intervalId); // Stop interval on error
+                loadingDiv.style.display = 'none';
+                resultsDiv.innerHTML = '<p style="text-align:center; width:100%; color: #ff6b6b;">An error occurred while fetching data.</p>';
+            }
+        }
+    </script>
+</body>
+</html>
